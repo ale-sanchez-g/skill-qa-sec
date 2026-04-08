@@ -16,7 +16,9 @@ from quality_check import (
     _check_frontmatter,
     _check_sections,
     _extract_sections,
+    _has_intro_content,
     _parse_skill_md,
+    _resolve_field,
     check_skill,
     check_skill_directory,
 )
@@ -107,6 +109,27 @@ class TestExtractSections:
 
 
 # ---------------------------------------------------------------------------
+# _has_intro_content
+# ---------------------------------------------------------------------------
+
+class TestHasIntroContent:
+    def test_intro_before_h2_detected(self):
+        body = "# My Skill\n\nThis is a meaningful introduction.\n\n## Installation\nSteps here."
+        assert _has_intro_content(body) is True
+
+    def test_no_intro_text(self):
+        body = "## Installation\nSteps here.\n## Usage\nDo things."
+        assert _has_intro_content(body) is False
+
+    def test_only_h1_no_intro_text(self):
+        body = "# My Skill\n\n## Installation\nSteps here."
+        assert _has_intro_content(body) is False
+
+    def test_empty_body(self):
+        assert _has_intro_content("") is False
+
+
+# ---------------------------------------------------------------------------
 # _check_frontmatter
 # ---------------------------------------------------------------------------
 
@@ -146,6 +169,20 @@ class TestCheckFrontmatter:
         codes = [i.code for i in issues]
         assert "QA-FM-DESC-SHORT" in codes
 
+    def test_metadata_nested_version_and_author_accepted(self):
+        """version/author nested under metadata should not trigger errors."""
+        fm = {
+            "name": "my-skill",
+            "description": "A well-described skill that exceeds the minimum length requirement.",
+            "license": "MIT",
+            "metadata": {"author": "Microsoft", "version": "1.0.0"},
+        }
+        issues = []
+        _check_frontmatter(fm, issues)
+        error_codes = [i.code for i in issues if i.severity == "error"]
+        assert "QA-FM-AUTHOR-MISSING" not in error_codes
+        assert "QA-FM-VERSION-MISSING" not in error_codes
+
     def test_missing_recommended_fields(self):
         fm = VALID_FRONTMATTER.copy()
         # Remove all recommended fields
@@ -158,7 +195,29 @@ class TestCheckFrontmatter:
 
 
 # ---------------------------------------------------------------------------
-# _check_sections
+# _resolve_field
+# ---------------------------------------------------------------------------
+
+class TestResolveField:
+    def test_top_level_field_returned(self):
+        fm = {"version": "1.2.3", "metadata": {"version": "9.9.9"}}
+        assert _resolve_field(fm, "version") == "1.2.3"
+
+    def test_falls_back_to_metadata(self):
+        fm = {"metadata": {"author": "Microsoft", "version": "1.0.0"}}
+        assert _resolve_field(fm, "author") == "Microsoft"
+        assert _resolve_field(fm, "version") == "1.0.0"
+
+    def test_returns_empty_string_when_absent(self):
+        assert _resolve_field({}, "author") == ""
+
+    def test_no_metadata_key(self):
+        fm = {"name": "test-skill"}
+        assert _resolve_field(fm, "author") == ""
+
+
+# ---------------------------------------------------------------------------
+# _check_sections – section alias tests
 # ---------------------------------------------------------------------------
 
 class TestCheckSections:
@@ -176,6 +235,39 @@ class TestCheckSections:
         _check_sections(VALID_BODY, sections, issues)
         codes = [i.code for i in issues]
         assert "QA-SEC-WHEN-TO-USE-MISSING" in codes
+
+    def test_section_alias_overview_introduction(self):
+        # "introduction" is an alias for "overview"
+        sections = ["introduction", "when to use", "instructions"]
+        issues = []
+        _check_sections(VALID_BODY, sections, issues)
+        codes = [i.code for i in issues]
+        assert "QA-SEC-OVERVIEW-MISSING" not in codes
+
+    def test_section_alias_prerequisites_satisfies_when_to_use(self):
+        # "prerequisites" is an alias for "when to use"
+        sections = ["overview", "prerequisites", "core workflow"]
+        issues = []
+        _check_sections(VALID_BODY, sections, issues)
+        codes = [i.code for i in issues]
+        assert "QA-SEC-WHEN-TO-USE-MISSING" not in codes
+        assert "QA-SEC-INSTRUCTIONS-MISSING" not in codes
+
+    def test_section_alias_core_workflow_satisfies_instructions(self):
+        # "core workflow" is an alias for "instructions"
+        sections = ["overview", "when to use", "core workflow"]
+        issues = []
+        _check_sections(VALID_BODY, sections, issues)
+        codes = [i.code for i in issues]
+        assert "QA-SEC-INSTRUCTIONS-MISSING" not in codes
+
+    def test_section_alias_best_practices_satisfies_constraints(self):
+        # "best practices" is an alias for "constraints"
+        sections = ["overview", "when to use", "instructions", "output", "complete example", "best practices"]
+        issues = []
+        _check_sections(VALID_BODY, sections, issues)
+        codes = [i.code for i in issues]
+        assert "QA-SEC-CONSTRAINTS-MISSING" not in codes
 
     def test_short_body_warning(self):
         sections = ["overview", "when to use", "instructions"]
@@ -211,6 +303,26 @@ class TestCheckSkill:
         assert result.passed
         assert result.score > 70
 
+    def test_metadata_nested_version_and_author(self, tmp_path):
+        """Skills using metadata.version / metadata.author (microsoft/skills format) should pass."""
+        skill_file = tmp_path / "SKILL.md"
+        content = (
+            "---\n"
+            "name: my-skill\n"
+            "description: A long enough description that exceeds the minimum length.\n"
+            "license: MIT\n"
+            "metadata:\n"
+            "  author: Microsoft\n"
+            "  version: \"1.0.0\"\n"
+            "---\n"
+            + VALID_BODY
+        )
+        skill_file.write_text(content)
+        result = check_skill(str(skill_file))
+        errors = [i for i in result.issues if i.severity == "error"]
+        fm_errors = [i for i in errors if "AUTHOR" in i.code or "VERSION" in i.code]
+        assert fm_errors == []
+
     def test_missing_file(self):
         result = check_skill("/nonexistent/SKILL.md")
         assert not result.passed
@@ -231,6 +343,15 @@ class TestCheckSkill:
         assert result.passed
         assert result.score >= 80
 
+    def test_microsoft_agents_v2_py_skill_passes(self):
+        """The agents-v2-py skill from microsoft/skills should pass quality checks."""
+        microsoft_skill = Path(__file__).parent.parent / "skills" / "agents-v2-py" / "SKILL.md"
+        if not microsoft_skill.exists():
+            pytest.skip("skills/agents-v2-py/SKILL.md not present")
+        result = check_skill(str(microsoft_skill))
+        assert result.passed, f"Expected to pass, issues: {[i.message for i in result.issues if i.severity == 'error']}"
+        assert result.score >= 60
+
 
 # ---------------------------------------------------------------------------
 # check_skill_directory
@@ -247,3 +368,4 @@ class TestCheckSkillDirectory:
     def test_empty_directory(self, tmp_path):
         results = check_skill_directory(str(tmp_path))
         assert results == []
+

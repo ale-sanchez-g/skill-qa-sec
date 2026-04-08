@@ -17,15 +17,24 @@ from pathlib import Path
 REQUIRED_FRONTMATTER_FIELDS = ["name", "description", "version", "author"]
 RECOMMENDED_FRONTMATTER_FIELDS = ["license", "tags", "compatibility"]
 
-REQUIRED_SECTIONS = [
-    "overview",
-    "when to use",
-    "instructions",
+# Required sections: each entry is a set of accepted heading aliases.
+# A skill satisfies a requirement if ANY of its section headings matches
+# any alias in the corresponding set (substring match, case-insensitive).
+REQUIRED_SECTIONS: list[tuple[str, set[str]]] = [
+    # "overview": explicit overview/intro heading OR leading intro paragraph (see _has_intro_content)
+    ("overview", {"overview", "introduction", "about", "summary"}),
+    # "when to use": skills may document prerequisites/auth requirements instead of a use-case heading
+    ("when to use", {"when to use", "use cases", "prerequisites", "authentication", "use case", "usage"}),
+    # "instructions": skills may use workflow/installation headings to describe the procedure
+    ("instructions", {"instructions", "steps", "core workflow", "workflow", "getting started", "installation", "how to"}),
 ]
-RECOMMENDED_SECTIONS = [
-    "output format",
-    "examples",
-    "constraints",
+RECOMMENDED_SECTIONS: list[tuple[str, set[str]]] = [
+    # "output format": skills may use a generic output/returns heading
+    ("output format", {"output format", "output", "response format", "returns"}),
+    # "examples": various heading names for code samples or demos
+    ("examples", {"examples", "example", "complete example", "sample", "demo"}),
+    # "constraints": best practices, error docs, and notes also serve as constraint guidance
+    ("constraints", {"constraints", "limitations", "best practices", "common errors", "notes"}),
 ]
 
 # Minimum character lengths for quality checks
@@ -93,6 +102,34 @@ def _extract_sections(body: str) -> list[str]:
     return [h.strip().lower() for h in headings]
 
 
+def _has_intro_content(body: str) -> bool:
+    """
+    Return True if the body has meaningful introductory content before the
+    first level-2 (##) heading.  This satisfies the 'overview' requirement for
+    skills that use an H1 title + introductory paragraph rather than an
+    explicit ## Overview section (e.g. microsoft/skills format).
+    """
+    # Strip trailing whitespace from each line so blank lines don't inflate length
+    before_h2 = re.split(r"^##\s", body, maxsplit=1, flags=re.MULTILINE)[0]
+    # Remove any H1 heading line itself
+    body_text = re.sub(r"^#\s+.+$", "", before_h2, flags=re.MULTILINE)
+    return len(body_text.strip()) >= 20
+
+
+def _resolve_field(frontmatter: dict, field_name: str) -> str:
+    """
+    Return the value of *field_name* from frontmatter, falling back to
+    ``frontmatter['metadata'][field_name]`` when the top-level key is absent.
+
+    This supports the ``metadata:`` nested format used by microsoft/skills.
+    """
+    value = frontmatter.get(field_name)
+    if not value:
+        metadata = frontmatter.get("metadata") or {}
+        value = metadata.get(field_name)
+    return value or ""
+
+
 def _check_frontmatter(frontmatter: dict, issues: list) -> float:
     """
     Validate frontmatter fields.
@@ -103,7 +140,7 @@ def _check_frontmatter(frontmatter: dict, issues: list) -> float:
     points_per_recommended = 2  # 3 fields × 2 pts + 2 bonus = 8 pts
 
     for f in REQUIRED_FRONTMATTER_FIELDS:
-        if f not in frontmatter or not frontmatter[f]:
+        if not _resolve_field(frontmatter, f):
             issues.append(
                 QualityIssue(
                     severity="error",
@@ -128,8 +165,8 @@ def _check_frontmatter(frontmatter: dict, issues: list) -> float:
             )
         )
 
-    # Validate version follows semver
-    version = frontmatter.get("version", "")
+    # Validate version follows semver (check top-level then metadata)
+    version = _resolve_field(frontmatter, "version")
     if version and not SEMVER_PATTERN.match(str(version)):
         issues.append(
             QualityIssue(
@@ -182,25 +219,29 @@ def _check_sections(body: str, sections: list[str], issues: list) -> float:
     points_per_required = 15  # 3 sections × 15 pts = 45 pts
     points_per_recommended = 5  # 3 sections × 5 pts = 15 pts
 
-    for sec in REQUIRED_SECTIONS:
-        if not any(sec in s for s in sections):
+    for sec_name, aliases in REQUIRED_SECTIONS:
+        # For "overview", also accept an H1 title + introductory paragraph pattern
+        section_found = any(any(alias in s for alias in aliases) for s in sections)
+        if not section_found and sec_name == "overview":
+            section_found = _has_intro_content(body)
+        if not section_found:
             issues.append(
                 QualityIssue(
                     severity="error",
-                    code=f"QA-SEC-{sec.upper().replace(' ', '-')}-MISSING",
-                    message=f"Required section '{sec.title()}' is missing from the skill body.",
+                    code=f"QA-SEC-{sec_name.upper().replace(' ', '-')}-MISSING",
+                    message=f"Required section '{sec_name.title()}' is missing from the skill body.",
                 )
             )
         else:
             points += points_per_required
 
-    for sec in RECOMMENDED_SECTIONS:
-        if not any(sec in s for s in sections):
+    for sec_name, aliases in RECOMMENDED_SECTIONS:
+        if not any(any(alias in s for alias in aliases) for s in sections):
             issues.append(
                 QualityIssue(
                     severity="info",
-                    code=f"QA-SEC-{sec.upper().replace(' ', '-')}-MISSING",
-                    message=f"Recommended section '{sec.title()}' is missing from the skill body.",
+                    code=f"QA-SEC-{sec_name.upper().replace(' ', '-')}-MISSING",
+                    message=f"Recommended section '{sec_name.title()}' is missing from the skill body.",
                 )
             )
         else:

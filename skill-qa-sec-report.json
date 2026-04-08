@@ -1,0 +1,112 @@
+{
+  "generated_at": "2026-04-08T04:30:04.330273+00:00",
+  "summary": {
+    "total_skills": 1,
+    "quality_passed": 0,
+    "security_passed": 1,
+    "avg_quality_score": 18.0,
+    "avg_security_score": 100.0
+  },
+  "quality": [
+    {
+      "skill_path": "skills/agents-v2-py/SKILL.md",
+      "score": 18.0,
+      "max_score": 100.0,
+      "grade": "F",
+      "passed": false,
+      "sections_found": [
+        "azure ai hosted agents (python)",
+        "installation",
+        "environment variables",
+        "prerequisites",
+        "authentication",
+        "core workflow",
+        "1. imports",
+        "2. create hosted agent",
+        "3. list agent versions",
+        "4. delete agent version",
+        "imagebasedhostedagentdefinition parameters",
+        "protocol versions",
+        "responses protocol - standard agent responses",
+        "resource allocation",
+        "tools configuration",
+        "code interpreter",
+        "mcp tools",
+        "multiple tools",
+        "environment variables",
+        "complete example",
+        "async pattern",
+        "common errors",
+        "best practices",
+        "reference links"
+      ],
+      "frontmatter_fields": [
+        "name",
+        "description",
+        "license",
+        "metadata"
+      ],
+      "issues": [
+        {
+          "severity": "error",
+          "code": "QA-FM-VERSION-MISSING",
+          "message": "Required frontmatter field 'version' is missing or empty."
+        },
+        {
+          "severity": "error",
+          "code": "QA-FM-AUTHOR-MISSING",
+          "message": "Required frontmatter field 'author' is missing or empty."
+        },
+        {
+          "severity": "info",
+          "code": "QA-FM-TAGS-MISSING",
+          "message": "Recommended frontmatter field 'tags' is missing."
+        },
+        {
+          "severity": "info",
+          "code": "QA-FM-COMPATIBILITY-MISSING",
+          "message": "Recommended frontmatter field 'compatibility' is missing."
+        },
+        {
+          "severity": "error",
+          "code": "QA-SEC-OVERVIEW-MISSING",
+          "message": "Required section 'Overview' is missing from the skill body."
+        },
+        {
+          "severity": "error",
+          "code": "QA-SEC-WHEN-TO-USE-MISSING",
+          "message": "Required section 'When To Use' is missing from the skill body."
+        },
+        {
+          "severity": "error",
+          "code": "QA-SEC-INSTRUCTIONS-MISSING",
+          "message": "Required section 'Instructions' is missing from the skill body."
+        },
+        {
+          "severity": "info",
+          "code": "QA-SEC-OUTPUT-FORMAT-MISSING",
+          "message": "Recommended section 'Output Format' is missing from the skill body."
+        },
+        {
+          "severity": "info",
+          "code": "QA-SEC-EXAMPLES-MISSING",
+          "message": "Recommended section 'Examples' is missing from the skill body."
+        },
+        {
+          "severity": "info",
+          "code": "QA-SEC-CONSTRAINTS-MISSING",
+          "message": "Recommended section 'Constraints' is missing from the skill body."
+        }
+      ]
+    }
+  ],
+  "security": [
+    {
+      "skill_path": "skills/agents-v2-py/SKILL.md",
+      "score": 100.0,
+      "risk_level": "NONE",
+      "passed": true,
+      "findings": []
+    }
+  ]
+}

@@ -6,6 +6,7 @@ on:
       - '**/SKILL.md'
       - 'src/**'
       - 'tests/**'
+      - 'skills/**'
       - 'requirements.txt'
       - '.github/workflows/skill-qa-sec.yml'
   pull_request:
@@ -13,6 +14,7 @@ on:
       - '**/SKILL.md'
       - 'src/**'
       - 'tests/**'
+      - 'skills/**'
       - 'requirements.txt'
       - '.github/workflows/skill-qa-sec.yml'
   workflow_dispatch:
