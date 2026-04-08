@@ -9,10 +9,9 @@ from pathlib import Path
 import pytest
 
 # Allow imports from src/
-sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
+sys.path.insert(0, str(Path(__file__).parent.parent / "src"))  # noqa: E402
 
-from quality_check import (
-    QualityResult,
+from quality_check import (  # noqa: E402
     _check_frontmatter,
     _check_sections,
     _extract_sections,
@@ -349,7 +348,8 @@ class TestCheckSkill:
         if not microsoft_skill.exists():
             pytest.skip("skills/agents-v2-py/SKILL.md not present")
         result = check_skill(str(microsoft_skill))
-        assert result.passed, f"Expected to pass, issues: {[i.message for i in result.issues if i.severity == 'error']}"
+        error_msgs = [i.message for i in result.issues if i.severity == "error"]
+        assert result.passed, f"Expected to pass, issues: {error_msgs}"
         assert result.score >= 60
 
 
@@ -368,4 +368,3 @@ class TestCheckSkillDirectory:
     def test_empty_directory(self, tmp_path):
         results = check_skill_directory(str(tmp_path))
         assert results == []
-

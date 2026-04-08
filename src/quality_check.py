@@ -24,9 +24,13 @@ REQUIRED_SECTIONS: list[tuple[str, set[str]]] = [
     # "overview": explicit overview/intro heading OR leading intro paragraph (see _has_intro_content)
     ("overview", {"overview", "introduction", "about", "summary"}),
     # "when to use": skills may document prerequisites/auth requirements instead of a use-case heading
-    ("when to use", {"when to use", "use cases", "prerequisites", "authentication", "use case", "usage"}),
+    ("when to use", {
+        "when to use", "use cases", "prerequisites", "authentication", "use case", "usage",
+    }),
     # "instructions": skills may use workflow/installation headings to describe the procedure
-    ("instructions", {"instructions", "steps", "core workflow", "workflow", "getting started", "installation", "how to"}),
+    ("instructions", {
+        "instructions", "steps", "core workflow", "workflow", "getting started", "installation", "how to",
+    }),
 ]
 RECOMMENDED_SECTIONS: list[tuple[str, set[str]]] = [
     # "output format": skills may use a generic output/returns heading

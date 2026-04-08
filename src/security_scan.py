@@ -228,7 +228,9 @@ def scan_skill(skill_path: str) -> SecurityResult:
 
     total_deduction += _scan_lines(lines, _SECRET_PATTERNS, result.findings, default_severity="critical")
     total_deduction += _scan_lines(lines, _DANGEROUS_PATTERNS, result.findings)
-    total_deduction += _scan_lines(lines, _SENSITIVE_DATA_PATTERNS, result.findings, default_severity="medium")
+    total_deduction += _scan_lines(
+        lines, _SENSITIVE_DATA_PATTERNS, result.findings, default_severity="medium"
+    )
 
     result.score = max(0.0, round(100.0 - total_deduction, 1))
     return result

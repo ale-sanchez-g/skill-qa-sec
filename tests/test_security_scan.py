@@ -9,14 +9,13 @@ from pathlib import Path
 import pytest
 
 # Allow imports from src/
-sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
+sys.path.insert(0, str(Path(__file__).parent.parent / "src"))  # noqa: E402
 
-from security_scan import (
+from security_scan import (  # noqa: E402
     SecurityResult,
     _scan_lines,
     _SECRET_PATTERNS,
     _DANGEROUS_PATTERNS,
-    _SENSITIVE_DATA_PATTERNS,
     scan_skill,
     scan_skill_directory,
 )
