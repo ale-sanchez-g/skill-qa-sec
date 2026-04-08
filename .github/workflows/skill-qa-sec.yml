@@ -1,0 +1,91 @@
+name: Skill QA & Security
+
+on:
+  push:
+    paths:
+      - '**/SKILL.md'
+      - 'src/**'
+      - 'tests/**'
+      - 'requirements.txt'
+      - '.github/workflows/skill-qa-sec.yml'
+  pull_request:
+    paths:
+      - '**/SKILL.md'
+      - 'src/**'
+      - 'tests/**'
+      - 'requirements.txt'
+      - '.github/workflows/skill-qa-sec.yml'
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'Path to skill file or directory (default: repository root)'
+        required: false
+        default: '.'
+      fail_on_error:
+        description: 'Fail workflow if any check fails'
+        required: false
+        default: 'true'
+        type: choice
+        options:
+          - 'true'
+          - 'false'
+
+permissions:
+  contents: read
+
+jobs:
+  skill-qa-sec:
+    name: Quality & Security Checks
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Install pytest
+        run: pip install pytest
+
+      - name: Run unit tests
+        run: pytest tests/ -v
+
+      - name: Determine target path
+        id: target
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "path=${{ github.event.inputs.target }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "path=." >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Determine fail-on-error flag
+        id: flags
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && \
+             [ "${{ github.event.inputs.fail_on_error }}" = "false" ]; then
+            echo "flag=" >> "$GITHUB_OUTPUT"
+          else
+            echo "flag=--fail-on-error" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run quality and security checks
+        run: |
+          python src/main.py "${{ steps.target.outputs.path }}" \
+            --report skill-qa-sec-report.json \
+            ${{ steps.flags.outputs.flag }}
+
+      - name: Upload JSON report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: skill-qa-sec-report
+          path: skill-qa-sec-report.json
+          retention-days: 30
